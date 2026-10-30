@@ -6,11 +6,12 @@ import 'package:flutter_paddle_ocr_v5/flutter_paddle_ocr_v5.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-// Same PP-OCRv5 mobile ONNX assets that paddleocr-js uses for the web backend.
+// PP-OCRv6 tiny ONNX assets are small enough for mobile first launch while
+// keeping the v6 preprocessing/postprocessing contract.
 const _detArchiveUrl =
-    'https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_mobile_det_onnx_infer.tar';
+    'https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_tiny_det_onnx_infer.tar';
 const _recArchiveUrl =
-    'https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_mobile_rec_onnx_infer.tar';
+    'https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_tiny_rec_onnx_infer.tar';
 
 Future<ModelSource> prepareModelSource({
   required void Function(String) onStatus,
@@ -19,16 +20,16 @@ Future<ModelSource> prepareModelSource({
   final modelsDir = Directory('${dir.path}/paddle_ocr')
     ..createSync(recursive: true);
 
-  final det = File('${modelsDir.path}/PP-OCRv5_mobile_det.onnx');
-  final rec = File('${modelsDir.path}/PP-OCRv5_mobile_rec.onnx');
-  final dict = File('${modelsDir.path}/ppocr_keys_v5_utf8.txt');
+  final det = File('${modelsDir.path}/PP-OCRv6_tiny_det.onnx');
+  final rec = File('${modelsDir.path}/PP-OCRv6_tiny_rec.onnx');
+  final dict = File('${modelsDir.path}/ppocr_keys_v6_tiny_utf8.txt');
 
   if (!det.existsSync()) {
-    onStatus('Downloading PP-OCRv5 detection model (~5 MB)...');
+    onStatus('Downloading PP-OCRv6 tiny detection model (~2 MB)...');
     await _downloadModel(_detArchiveUrl, det);
   }
   if (!rec.existsSync() || !dict.existsSync()) {
-    onStatus('Downloading PP-OCRv5 recognition model (~16 MB)...');
+    onStatus('Downloading PP-OCRv6 tiny recognition model (~5 MB)...');
     final recConfig = await _downloadModel(_recArchiveUrl, rec);
     await _writeDictionaryFromConfig(recConfig, dict);
   }

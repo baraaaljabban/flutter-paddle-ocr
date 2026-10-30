@@ -29,6 +29,9 @@ class FlutterPaddleOcrWeb extends FlutterPaddleOcrPlatform {
     bool useOpenCL = false,
     bool useSpaceChar = true,
     bool useDilation = false,
+    double? detDbThresh,
+    double? detDbBoxThresh,
+    double? detDbUnclipRatio,
   }) async {
     final bundled = switch (source) {
       BundledModelSource s => s,
@@ -43,6 +46,11 @@ class FlutterPaddleOcrWeb extends FlutterPaddleOcrPlatform {
     final options = _Options(
       lang: bundled.lang,
       ocrVersion: bundled.version,
+      textDetectionModelName: bundled.textDetectionModelName,
+      textRecognitionModelName: bundled.textRecognitionModelName,
+      textDetThresh: detDbThresh,
+      textDetBoxThresh: detDbBoxThresh,
+      textDetUnclipRatio: detDbUnclipRatio,
       ortOptions: _OrtOptions(
         wasmPaths: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.3/dist/',
       ),
@@ -143,6 +151,11 @@ extension type _Options._(JSObject _) implements JSObject {
   external factory _Options({
     String? lang,
     String? ocrVersion,
+    String? textDetectionModelName,
+    String? textRecognitionModelName,
+    double? textDetThresh,
+    double? textDetBoxThresh,
+    double? textDetUnclipRatio,
     _OrtOptions? ortOptions,
   });
 }

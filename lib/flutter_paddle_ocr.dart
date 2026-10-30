@@ -39,6 +39,9 @@ class PaddleOcr {
     bool useOpenCL = false,
     bool useSpaceChar = true,
     bool useDilation = false,
+    double? detDbThresh,
+    double? detDbBoxThresh,
+    double? detDbUnclipRatio,
   }) async {
     final handle = await FlutterPaddleOcrPlatform.instance.create(
       source: source,
@@ -47,6 +50,9 @@ class PaddleOcr {
       useOpenCL: useOpenCL,
       useSpaceChar: useSpaceChar,
       useDilation: useDilation,
+      detDbThresh: detDbThresh,
+      detDbBoxThresh: detDbBoxThresh,
+      detDbUnclipRatio: detDbUnclipRatio,
     );
     return PaddleOcr._(handle);
   }

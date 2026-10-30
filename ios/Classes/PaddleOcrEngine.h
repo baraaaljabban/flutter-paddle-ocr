@@ -13,7 +13,10 @@ NS_ASSUME_NONNULL_BEGIN
                                  threads:(int)threads
                                 powerMode:(NSString *)powerMode
                              useSpaceChar:(BOOL)useSpaceChar
-                              useDilation:(BOOL)useDilation;
+                              useDilation:(BOOL)useDilation
+                               detDbThresh:(double)detDbThresh
+                            detDbBoxThresh:(double)detDbBoxThresh
+                         detDbUnclipRatio:(double)detDbUnclipRatio;
 
 /// Runs OCR on [imageData] (PNG/JPEG bytes). Returns an array of dicts with
 /// keys: text(String), confidence(NSNumber), points([[x,y]]), and — when

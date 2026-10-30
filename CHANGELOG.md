@@ -1,3 +1,9 @@
+## 0.0.3
+
+* Exposes `detDbBoxThresh` and `detDbUnclipRatio` detector postprocessing options.
+* Exposes `detDbThresh` for detector bitmap threshold configuration.
+* Updates the example defaults to PP-OCRv6 tiny on mobile and PP-OCRv6 via paddleocr-js on Web.
+
 ## 0.0.2
 
 * Exposes `useSpaceChar` and `useDilation` options on `PaddleOcr.create`.

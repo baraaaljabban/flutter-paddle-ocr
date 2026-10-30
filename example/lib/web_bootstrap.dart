@@ -5,5 +5,5 @@ import 'package:flutter_paddle_ocr_v5/flutter_paddle_ocr_v5.dart';
 Future<ModelSource> prepareModelSource({
   required void Function(String) onStatus,
 }) async {
-  return const ModelSource.bundled(lang: 'ch', version: 'PP-OCRv5');
+  return const ModelSource.bundled(lang: 'ch', version: 'PP-OCRv6');
 }

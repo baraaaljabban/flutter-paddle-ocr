@@ -71,6 +71,9 @@ static cv::Mat GetRotateCropImage(const cv::Mat &srcimage,
   std::unique_ptr<ClsPredictor> _cls;
   std::vector<std::string> _dict;
   BOOL _useDilation;
+  double _detDbThresh;
+  double _detDbBoxThresh;
+  double _detDbUnclipRatio;
 }
 
 - (nullable instancetype)initWithDetPath:(NSString *)detPath
@@ -80,10 +83,16 @@ static cv::Mat GetRotateCropImage(const cv::Mat &srcimage,
                                  threads:(int)threads
                                 powerMode:(NSString *)powerMode
                              useSpaceChar:(BOOL)useSpaceChar
-                              useDilation:(BOOL)useDilation {
+                              useDilation:(BOOL)useDilation
+                               detDbThresh:(double)detDbThresh
+                            detDbBoxThresh:(double)detDbBoxThresh
+                         detDbUnclipRatio:(double)detDbUnclipRatio {
   if (!(self = [super init])) return nil;
   const std::string mode = powerMode.UTF8String;
   _useDilation = useDilation;
+  _detDbThresh = detDbThresh;
+  _detDbBoxThresh = detDbBoxThresh;
+  _detDbUnclipRatio = detDbUnclipRatio;
   try {
     _det = std::make_unique<DetPredictor>(detPath.UTF8String, threads, mode);
     _rec = std::make_unique<RecPredictor>(recPath.UTF8String, threads, mode);
@@ -118,9 +127,9 @@ static cv::Mat GetRotateCropImage(const cv::Mat &srcimage,
 
   std::map<std::string, double> cfg = {
       {"max_side_len", (double)maxSideLen},
-      {"det_db_thresh", 0.3},
-      {"det_db_box_thresh", 0.6},
-      {"det_db_unclip_ratio", 1.5},
+      {"det_db_thresh", _detDbThresh},
+      {"det_db_box_thresh", _detDbBoxThresh},
+      {"det_db_unclip_ratio", _detDbUnclipRatio},
       {"det_db_use_dilate", _useDilation ? 1.0 : 0.0},
       {"det_use_polygon_score", 0},
       {"use_direction_classify", runCls ? 1.0 : 0.0},

@@ -10,7 +10,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-PADDLEOCR_JS_VERSION="${PADDLEOCR_JS_VERSION:-0.3.2}"
+PADDLEOCR_JS_VERSION="${PADDLEOCR_JS_VERSION:-0.4.2}"
 
 cat > "$TMP/package.json" <<EOF
 {"name":"bundle","type":"module","dependencies":{"@paddleocr/paddleocr-js":"${PADDLEOCR_JS_VERSION}"}}

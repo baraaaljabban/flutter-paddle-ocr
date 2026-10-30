@@ -17,6 +17,9 @@ class MethodChannelFlutterPaddleOcr extends FlutterPaddleOcrPlatform {
     bool useOpenCL = false,
     bool useSpaceChar = true,
     bool useDilation = false,
+    double? detDbThresh,
+    double? detDbBoxThresh,
+    double? detDbUnclipRatio,
   }) async {
     final paths = switch (source) {
       FilePathsModelSource s => s,
@@ -36,6 +39,9 @@ class MethodChannelFlutterPaddleOcr extends FlutterPaddleOcrPlatform {
       _Channel.useOpenCL: useOpenCL,
       _Channel.useSpaceChar: useSpaceChar,
       _Channel.useDilation: useDilation,
+      _Channel.detDbThresh: detDbThresh,
+      _Channel.detDbBoxThresh: detDbBoxThresh,
+      _Channel.detDbUnclipRatio: detDbUnclipRatio,
     });
     return id!;
   }
@@ -92,6 +98,9 @@ abstract final class _Channel {
   static const useOpenCL = 'useOpenCL';
   static const useSpaceChar = 'useSpaceChar';
   static const useDilation = 'useDilation';
+  static const detDbThresh = 'detDbThresh';
+  static const detDbBoxThresh = 'detDbBoxThresh';
+  static const detDbUnclipRatio = 'detDbUnclipRatio';
   static const instanceId = 'instanceId';
   static const imageBytes = 'imageBytes';
   static const maxSideLen = 'maxSideLen';

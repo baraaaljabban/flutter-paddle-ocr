@@ -17,6 +17,9 @@ struct OCR_Config {
   int use_opencl = 0;
   int thread_num = 4; // Thread num
   int use_dilation = 0;
+  float det_db_thresh = 0.3f;
+  float det_db_box_thresh = 0.6f;
+  float det_db_unclip_ratio = 1.5f;
   CpuPowerMode mode = LITE_POWER_HIGH;
 };
 

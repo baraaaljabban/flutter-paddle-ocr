@@ -2,7 +2,7 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-plugin-02569B.svg)](https://flutter.dev)
-[![PaddleOCR](https://img.shields.io/badge/PaddleOCR-PP--OCRv5-1E88E5.svg)](https://github.com/PaddlePaddle/PaddleOCR)
+[![PaddleOCR](https://img.shields.io/badge/PaddleOCR-PP--OCRv6-1E88E5.svg)](https://github.com/PaddlePaddle/PaddleOCR)
 
 English | [简体中文](README.zh-CN.md)
 
@@ -26,7 +26,7 @@ official PaddleOCR package.
   pre/post-processing.
 - Web inference through
   [`@paddleocr/paddleocr-js`](https://www.npmjs.com/package/@paddleocr/paddleocr-js).
-- PP-OCRv5 mobile ONNX model support.
+- PP-OCRv6 tiny/small ONNX model support.
 - Text box polygons, recognized text, and confidence scores.
 - Example app with model download, UTF-8 dictionary extraction, sample image,
   gallery picking, and web bootstrap script.
@@ -45,8 +45,9 @@ official PaddleOCR package.
 
 | PaddleOCR model family | Status | Notes |
 | --- | --- | --- |
-| PP-OCRv5 mobile ONNX | Supported | Current default for Android, iOS, and Web |
-| PP-OCRv6 small/tiny ONNX | Planned | The ONNX Runtime backend is a good fit, but v6 still needs downloader changes, YAML parsing, parameter wiring, and device benchmarks |
+| PP-OCRv6 tiny ONNX | Supported | Current Android/iOS example default |
+| PP-OCRv6 small ONNX | Supported | Current Web bundled default through paddleocr-js; can be supplied to mobile with `ModelSource.filePaths` |
+| PP-OCRv5 mobile ONNX | Supported | Still works when supplied explicitly |
 | PP-OCRv6 medium ONNX | Not targeted for mobile | Server-oriented model size and latency profile |
 | Paddle Lite `.nb` PP-OCRv2/v3 | Replaced | The old Paddle Lite mobile backend has been removed in this branch |
 
@@ -80,11 +81,11 @@ import 'package:flutter_paddle_ocr_v5/flutter_paddle_ocr_v5.dart';
 
 Future<List<OcrResult>> recognizeImage(Uint8List imageBytes) async {
   final source = kIsWeb
-      ? const ModelSource.bundled(lang: 'ch', version: 'PP-OCRv5')
+      ? const ModelSource.bundled(lang: 'ch', version: 'PP-OCRv6')
       : const ModelSource.filePaths(
-          det: '/absolute/path/PP-OCRv5_mobile_det.onnx',
-          rec: '/absolute/path/PP-OCRv5_mobile_rec.onnx',
-          dict: '/absolute/path/ppocr_keys_v5_utf8.txt',
+          det: '/absolute/path/PP-OCRv6_tiny_det.onnx',
+          rec: '/absolute/path/PP-OCRv6_tiny_rec.onnx',
+          dict: '/absolute/path/ppocr_keys_v6_tiny_utf8.txt',
         );
 
   final ocr = await PaddleOcr.create(
@@ -92,6 +93,9 @@ Future<List<OcrResult>> recognizeImage(Uint8List imageBytes) async {
     cpuThreadNum: 4,
     useSpaceChar: true,
     useDilation: false,
+    detDbThresh: 0.2,
+    detDbBoxThresh: 0.4,
+    detDbUnclipRatio: 1.4,
   );
 
   try {
@@ -115,30 +119,38 @@ Each `OcrResult` contains:
 - `points`: text polygon in source-image pixels
 - `isUpsideDown` and `angleConfidence`: optional angle-classifier result
 
-`PaddleOcr.create` also exposes two PaddleOCR-compatible postprocessing
-switches for mobile backends:
+`PaddleOcr.create` also exposes PaddleOCR-compatible postprocessing options for
+mobile backends:
 
 - `useSpaceChar`: appends the normal space character to the recognition
   dictionary. Defaults to `true`, matching the previous plugin behavior and
   PaddleOCR's common Chinese OCR configuration.
 - `useDilation`: applies a 2x2 dilation to the DB detector bitmap before box
   extraction. Defaults to `false`, matching the previous plugin behavior.
+- `detDbThresh`: DB detector bitmap threshold. Defaults to `0.3`; PP-OCRv6
+  tiny/small models use `0.2`.
+- `detDbBoxThresh`: minimum DB detector box confidence. Defaults to `0.6`.
+- `detDbUnclipRatio`: DB detector polygon expansion ratio. Defaults to `1.5`.
 
 On Web, model loading and postprocessing are delegated to `paddleocr-js`.
+`ModelSource.bundled(lang: 'ch', version: 'PP-OCRv6')` maps to the built-in
+PP-OCRv6 small model pair. To use PP-OCRv6 tiny on Web, pass explicit
+`textDetectionModelName: 'PP-OCRv6_tiny_det'` and
+`textRecognitionModelName: 'PP-OCRv6_tiny_rec'`.
 
 ## Mobile Models
 
 Android and iOS currently use `ModelSource.filePaths`, so the application must
-provide local model and dictionary files. The example app downloads PP-OCRv5
-mobile ONNX assets on first launch:
+provide local model and dictionary files. The example app downloads PP-OCRv6
+tiny ONNX assets on first launch:
 
 - Detection model:
-  `https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_mobile_det_onnx_infer.tar`
+  `https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_tiny_det_onnx_infer.tar`
 - Recognition model:
-  `https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_mobile_rec_onnx_infer.tar`
+  `https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_tiny_rec_onnx_infer.tar`
 
 The recognition archive includes `inference.yml`. The example extracts
-`PostProcess.character_dict` into `ppocr_keys_v5_utf8.txt` using UTF-8. This is
+`PostProcess.character_dict` into `ppocr_keys_v6_tiny_utf8.txt` using UTF-8. This is
 important for Chinese and multilingual recognition; a dictionary written with a
 wrong charset will produce garbled text.
 
@@ -163,7 +175,7 @@ flutter run -d chrome
 ```
 
 The example includes a bundled sample image and supports selecting an image from
-the gallery. Mobile first launch downloads about 21 MB of PP-OCRv5 ONNX model
+the gallery. Mobile first launch downloads about 7 MB of PP-OCRv6 tiny ONNX model
 files.
 
 ## Setup Notes
@@ -226,14 +238,15 @@ Runtime so mobile and web can share ONNX model families.
 ### Chinese text is garbled
 
 Regenerate the dictionary as UTF-8. The example writes
-`ppocr_keys_v5_utf8.txt` from `inference.yml`. If an older bad dictionary is
+`ppocr_keys_v6_tiny_utf8.txt` from `inference.yml`. If an older bad dictionary is
 already cached, delete app data or reinstall the example app.
 
 ### `character_dict not found in recognition inference.yml`
 
 Use the latest [example/lib/mobile_bootstrap.dart](example/lib/mobile_bootstrap.dart).
-PP-OCRv5 stores the dictionary under `PostProcess.character_dict`, and the first
-item can be a fullwidth space. Trimming dictionary lines can break extraction.
+PP-OCRv6 stores the dictionary under `PostProcess.character_dict`. Some
+dictionary entries can be punctuation or whitespace-like values, so trimming
+dictionary lines can break extraction.
 
 ### iOS install fails with `objective_c.framework` invalid signature
 
@@ -254,7 +267,6 @@ real device or an x86_64 simulator runtime where available.
 
 ## Roadmap
 
-- Add first-class `PP-OCRv6_small` and `PP-OCRv6_tiny` profiles.
 - Parse `inference.yml` more completely instead of hardcoding detection and
   recognition parameters.
 - Move the mobile model downloader from the example into the plugin as mobile
@@ -271,7 +283,7 @@ real device or an x86_64 simulator runtime where available.
 Issues and pull requests are welcome. Helpful contributions include:
 
 - Android and iOS device benchmark results
-- PP-OCRv6 model profile support
+- Additional model profile support
 - OpenCV packaging improvements
 - Web bundling improvements
 - Better examples and documentation

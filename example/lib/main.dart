@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'mobile_bootstrap.dart'
     if (dart.library.js_interop) 'web_bootstrap.dart';
+import 'segmenter.dart';
 
 void main() => runApp(const _App());
 
@@ -35,6 +36,7 @@ enum _Phase { loading, ready, running, error }
 
 class _HomePageState extends State<_HomePage> {
   PaddleOcr? _ocr;
+  OcrTextSegmenter? _segmenter;
   _Phase _phase = _Phase.loading;
   String _status = 'Loading models...';
   _Output? _output;
@@ -56,13 +58,23 @@ class _HomePageState extends State<_HomePage> {
       final source = await prepareModelSource(
         onStatus: (s) => setState(() => _status = s),
       );
+      setState(() => _status = 'Initializing jieba segmenter...');
+      _segmenter = await prepareTextSegmenter();
       setState(() => _status = 'Initializing OCR engine...');
-      _ocr = await PaddleOcr.create(source: source);
+      _ocr = kIsWeb
+          ? await PaddleOcr.create(source: source)
+          : await PaddleOcr.create(
+              source: source,
+              detDbThresh: 0.2,
+              detDbBoxThresh: 0.4,
+              detDbUnclipRatio: 1.4,
+              useDilation: true,
+            );
       setState(() {
         _phase = _Phase.ready;
         _status = kIsWeb
-            ? 'Ready — pick an image to run OCR (PP-OCRv5 via paddleocr-js)'
-            : 'Ready — pick an image to run OCR';
+            ? 'Ready — pick an image to run OCR (PP-OCRv6 via paddleocr-js)'
+            : 'Ready — pick an image to run OCR (PP-OCRv6 tiny)';
       });
     } catch (e, st) {
       setState(() {
@@ -90,7 +102,8 @@ class _HomePageState extends State<_HomePage> {
 
   Future<void> _runOcr(Uint8List bytes) async {
     final ocr = _ocr;
-    if (ocr == null || _phase == _Phase.running) return;
+    final segmenter = _segmenter;
+    if (ocr == null || segmenter == null || _phase == _Phase.running) return;
     setState(() {
       _phase = _Phase.running;
       _status = 'Running OCR...';
@@ -103,9 +116,17 @@ class _HomePageState extends State<_HomePage> {
       final results = await ocr.recognize(bytes, runClassification: !kIsWeb);
       sw.stop();
       final image = await decodeFuture;
+      final segmentedResults = results
+          .map((result) {
+            return _SegmentedOcrResult(
+              result: result,
+              words: segmenter.cut(result.text),
+            );
+          })
+          .toList(growable: false);
       setState(() {
         _phase = _Phase.ready;
-        _output = _Output(image: image, results: results);
+        _output = _Output(image: image, results: segmentedResults);
         _status =
             'Found ${results.length} regions in ${sw.elapsedMilliseconds} ms';
       });
@@ -164,8 +185,32 @@ class _HomePageState extends State<_HomePage> {
                     final r = _output!.results[i];
                     return ListTile(
                       dense: true,
-                      title: Text(r.text),
-                      subtitle: Text('conf=${r.confidence.toStringAsFixed(2)}'),
+                      title: Text(r.result.text),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'conf=${r.result.confidence.toStringAsFixed(2)}',
+                          ),
+                          if (r.words.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (final word in r.words)
+                                    Chip(
+                                      label: Text(word),
+                                      visualDensity: VisualDensity.compact,
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -192,7 +237,14 @@ class _HomePageState extends State<_HomePage> {
 class _Output {
   const _Output({required this.image, required this.results});
   final ui.Image image;
-  final List<OcrResult> results;
+  final List<_SegmentedOcrResult> results;
+}
+
+class _SegmentedOcrResult {
+  const _SegmentedOcrResult({required this.result, required this.words});
+
+  final OcrResult result;
+  final List<String> words;
 }
 
 class _ImageWithBoxes extends StatelessWidget {
@@ -223,7 +275,7 @@ class _ImageWithBoxes extends StatelessWidget {
 
 class _BoxPainter extends CustomPainter {
   _BoxPainter(this.results);
-  final List<OcrResult> results;
+  final List<_SegmentedOcrResult> results;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -234,7 +286,8 @@ class _BoxPainter extends CustomPainter {
     final fill = Paint()
       ..color = const Color(0x333B85F5)
       ..style = PaintingStyle.fill;
-    for (final r in results) {
+    for (final segmentedResult in results) {
+      final r = segmentedResult.result;
       if (r.points.length < 2) continue;
       final path = Path()..moveTo(r.points.first.dx, r.points.first.dy);
       for (final p in r.points.skip(1)) {

@@ -16,6 +16,9 @@ internal class PaddleOcrEngine(
     useOpenCL: Int,
     useSpaceChar: Boolean,
     useDilation: Int,
+    detDbThresh: Float,
+    detDbBoxThresh: Float,
+    detDbUnclipRatio: Float,
 ) {
     private val native: OCRPredictorNative
     private val wordLabels: List<String> = loadLabels(labelPath, useSpaceChar)
@@ -29,6 +32,9 @@ internal class PaddleOcrEngine(
             this.cpuPower = cpuPower
             this.useOpencl = useOpenCL
             this.useDilation = useDilation
+            this.detDbThresh = detDbThresh
+            this.detDbBoxThresh = detDbBoxThresh
+            this.detDbUnclipRatio = detDbUnclipRatio
         }
         native = OCRPredictorNative(config)
     }

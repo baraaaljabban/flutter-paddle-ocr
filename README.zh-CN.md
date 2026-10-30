@@ -2,7 +2,7 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-plugin-02569B.svg)](https://flutter.dev)
-[![PaddleOCR](https://img.shields.io/badge/PaddleOCR-PP--OCRv5-1E88E5.svg)](https://github.com/PaddlePaddle/PaddleOCR)
+[![PaddleOCR](https://img.shields.io/badge/PaddleOCR-PP--OCRv6-1E88E5.svg)](https://github.com/PaddlePaddle/PaddleOCR)
 
 [English](README.md) | 简体中文
 
@@ -25,7 +25,7 @@ ONNX Runtime。
 - Web 端通过
   [`@paddleocr/paddleocr-js`](https://www.npmjs.com/package/@paddleocr/paddleocr-js)
   运行。
-- 支持 PP-OCRv5 mobile ONNX 模型。
+- 支持 PP-OCRv6 tiny/small ONNX 模型。
 - 返回文本框多边形、识别文本和置信度。
 - 示例 App 包含模型下载、UTF-8 字典提取、内置样例图、相册选图和 Web 初始化脚本。
 
@@ -43,8 +43,9 @@ ONNX Runtime。
 
 | PaddleOCR 模型族 | 状态 | 说明 |
 | --- | --- | --- |
-| PP-OCRv5 mobile ONNX | 已支持 | 当前 Android、iOS、Web 的默认模型族 |
-| PP-OCRv6 small/tiny ONNX | 计划支持 | ONNX Runtime 后端适合承接 v6，但仍需要下载器调整、YAML 解析、参数传递和真机 benchmark |
+| PP-OCRv6 tiny ONNX | 已支持 | 当前 Android/iOS 示例默认模型 |
+| PP-OCRv6 small ONNX | 已支持 | 当前 Web 端通过 paddleocr-js bundled 默认使用；移动端可通过 `ModelSource.filePaths` 传入 |
+| PP-OCRv5 mobile ONNX | 已支持 | 显式传入时仍可使用 |
 | PP-OCRv6 medium ONNX | 不作为移动端目标 | 模型体积和延迟更偏服务端 |
 | Paddle Lite `.nb` PP-OCRv2/v3 | 已替换 | 当前分支已经移除旧 Paddle Lite 移动端后端 |
 
@@ -77,11 +78,11 @@ import 'package:flutter_paddle_ocr_v5/flutter_paddle_ocr_v5.dart';
 
 Future<List<OcrResult>> recognizeImage(Uint8List imageBytes) async {
   final source = kIsWeb
-      ? const ModelSource.bundled(lang: 'ch', version: 'PP-OCRv5')
+      ? const ModelSource.bundled(lang: 'ch', version: 'PP-OCRv6')
       : const ModelSource.filePaths(
-          det: '/absolute/path/PP-OCRv5_mobile_det.onnx',
-          rec: '/absolute/path/PP-OCRv5_mobile_rec.onnx',
-          dict: '/absolute/path/ppocr_keys_v5_utf8.txt',
+          det: '/absolute/path/PP-OCRv6_tiny_det.onnx',
+          rec: '/absolute/path/PP-OCRv6_tiny_rec.onnx',
+          dict: '/absolute/path/ppocr_keys_v6_tiny_utf8.txt',
         );
 
   final ocr = await PaddleOcr.create(
@@ -89,6 +90,9 @@ Future<List<OcrResult>> recognizeImage(Uint8List imageBytes) async {
     cpuThreadNum: 4,
     useSpaceChar: true,
     useDilation: false,
+    detDbThresh: 0.2,
+    detDbBoxThresh: 0.4,
+    detDbUnclipRatio: 1.4,
   );
 
   try {
@@ -112,28 +116,36 @@ Future<List<OcrResult>> recognizeImage(Uint8List imageBytes) async {
 - `points`：原图像素坐标系下的文本框多边形
 - `isUpsideDown` 和 `angleConfidence`：可选方向分类结果
 
-`PaddleOcr.create` 还为移动端后端暴露了两个 PaddleOCR 兼容的后处理开关：
+`PaddleOcr.create` 还为移动端后端暴露了 PaddleOCR 兼容的后处理选项：
 
 - `useSpaceChar`：是否在识别字典末尾追加普通空格。默认 `true`，保持插件之前的
   行为，也符合 PaddleOCR 中文 OCR 常见配置。
 - `useDilation`：是否在 DB 检测 bitmap 提框前执行 2x2 膨胀。默认 `false`，保持
   插件之前的行为。
+- `detDbThresh`：DB 检测 bitmap 二值化阈值。默认 `0.3`；PP-OCRv6 tiny/small 模型
+  使用 `0.2`。
+- `detDbBoxThresh`：DB 检测框的最低置信度阈值。默认 `0.6`。
+- `detDbUnclipRatio`：DB 检测框多边形外扩比例。默认 `1.5`。
 
 Web 端的模型加载和后处理仍由 `paddleocr-js` 管理。
+`ModelSource.bundled(lang: 'ch', version: 'PP-OCRv6')` 会映射到内置的
+PP-OCRv6 small 检测/识别模型对。如果 Web 端也要使用 PP-OCRv6 tiny，请显式传入
+`textDetectionModelName: 'PP-OCRv6_tiny_det'` 和
+`textRecognitionModelName: 'PP-OCRv6_tiny_rec'`。
 
 ## 移动端模型
 
 Android 和 iOS 当前使用 `ModelSource.filePaths`，因此应用需要提供本地模型和字典
-文件。示例 App 首次启动会下载 PP-OCRv5 mobile ONNX 资源：
+文件。示例 App 首次启动会下载 PP-OCRv6 tiny ONNX 资源：
 
 - 检测模型：
-  `https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_mobile_det_onnx_infer.tar`
+  `https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_tiny_det_onnx_infer.tar`
 - 识别模型：
-  `https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_mobile_rec_onnx_infer.tar`
+  `https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_tiny_rec_onnx_infer.tar`
 
 识别模型压缩包中包含 `inference.yml`。示例会从
 `PostProcess.character_dict` 提取字符表，并用 UTF-8 写入
-`ppocr_keys_v5_utf8.txt`。这对中文和多语言识别非常关键；错误编码的字典会导致
+`ppocr_keys_v6_tiny_utf8.txt`。这对中文和多语言识别非常关键；错误编码的字典会导致
 识别结果乱码。
 
 完整下载和字典生成逻辑见
@@ -156,8 +168,8 @@ cd example
 flutter run -d chrome
 ```
 
-示例内置了一张测试图片，也支持从相册选择图片。移动端首次运行会下载约 21 MB 的
-PP-OCRv5 ONNX 模型文件。
+示例内置了一张测试图片，也支持从相册选择图片。移动端首次运行会下载约 7 MB 的
+PP-OCRv6 tiny ONNX 模型文件。
 
 ## 接入说明
 
@@ -217,13 +229,13 @@ Dart PaddleOcr
 ### 中文识别结果是乱码
 
 重新生成 UTF-8 编码的字典。示例会从 `inference.yml` 写出
-`ppocr_keys_v5_utf8.txt`。如果之前已经缓存过错误字典，删除 App 数据或重装示例 App。
+`ppocr_keys_v6_tiny_utf8.txt`。如果之前已经缓存过错误字典，删除 App 数据或重装示例 App。
 
 ### 报 `character_dict not found in recognition inference.yml`
 
 请使用最新的 [example/lib/mobile_bootstrap.dart](example/lib/mobile_bootstrap.dart)。
-PP-OCRv5 的字典位于 `PostProcess.character_dict`，第一项可能是全角空格。对字典行
-做 trim 会破坏提取逻辑。
+PP-OCRv6 的字典位于 `PostProcess.character_dict`。部分字典项可能是标点或类似空白
+的字符，对字典行做 trim 会破坏提取逻辑。
 
 ### iOS 安装时报 `objective_c.framework` invalid signature
 
@@ -244,7 +256,6 @@ x86_64 模拟器。
 
 ## 路线图
 
-- 增加一等支持的 `PP-OCRv6_small` 和 `PP-OCRv6_tiny` 配置。
 - 更完整地解析 `inference.yml`，减少检测和识别参数硬编码。
 - 把移动端模型下载逻辑从 example 移入插件，实现移动端 `ModelSource.bundled`。
 - 增加 Android/iOS benchmark 页面，记录冷启动、检测耗时、识别耗时、总耗时和内存峰值。
@@ -257,7 +268,7 @@ x86_64 模拟器。
 欢迎提交 Issue 和 Pull Request。以下方向尤其有帮助：
 
 - Android 和 iOS 真机 benchmark 数据
-- PP-OCRv6 模型配置支持
+- 更多模型配置支持
 - OpenCV 打包方式改进
 - Web 打包方式改进
 - 更完整的示例和文档

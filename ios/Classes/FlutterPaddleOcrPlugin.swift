@@ -55,6 +55,9 @@ public class FlutterPaddleOcrPlugin: NSObject, FlutterPlugin {
     let power = args["cpuPower"] as? String ?? "LITE_POWER_HIGH"
     let useSpaceChar = (args["useSpaceChar"] as? Bool) ?? true
     let useDilation = (args["useDilation"] as? Bool) ?? false
+    let detDbThresh = args["detDbThresh"] as? Double ?? 0.3
+    let detDbBoxThresh = args["detDbBoxThresh"] as? Double ?? 0.6
+    let detDbUnclipRatio = args["detDbUnclipRatio"] as? Double ?? 1.5
 
     for (name, path) in [("detModelPath", det), ("recModelPath", rec), ("labelPath", dict)] {
       if !FileManager.default.fileExists(atPath: path) {
@@ -69,7 +72,9 @@ public class FlutterPaddleOcrPlugin: NSObject, FlutterPlugin {
       detPath: det, recPath: rec, dictPath: dict,
       clsPath: (cls?.isEmpty == false) ? cls : nil,
       threads: Int32(threads), powerMode: power,
-      useSpaceChar: useSpaceChar, useDilation: useDilation
+      useSpaceChar: useSpaceChar, useDilation: useDilation,
+      detDbThresh: detDbThresh, detDbBoxThresh: detDbBoxThresh,
+      detDbUnclipRatio: detDbUnclipRatio
     ) else {
       throw PluginError(code: "INIT", message: "PaddleOcrEngine failed to load models")
     }

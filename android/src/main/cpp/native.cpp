@@ -14,7 +14,9 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_com_baidu_paddle_lite_demo_ocr_OCRPredictorNative_init(
     JNIEnv *env, jobject thiz, jstring j_det_model_path,
     jstring j_rec_model_path, jstring j_cls_model_path, jint j_use_opencl,
-    jint j_thread_num, jstring j_cpu_mode, jint j_use_dilation) {
+    jint j_thread_num, jstring j_cpu_mode, jint j_use_dilation,
+    jfloat j_det_db_thresh, jfloat j_det_db_box_thresh,
+    jfloat j_det_db_unclip_ratio) {
   std::string det_model_path = jstring_to_cpp_string(env, j_det_model_path);
   std::string rec_model_path = jstring_to_cpp_string(env, j_rec_model_path);
   std::string cls_model_path = jstring_to_cpp_string(env, j_cls_model_path);
@@ -24,6 +26,9 @@ Java_com_baidu_paddle_lite_demo_ocr_OCRPredictorNative_init(
   conf.use_opencl = j_use_opencl;
   conf.thread_num = thread_num;
   conf.use_dilation = j_use_dilation;
+  conf.det_db_thresh = j_det_db_thresh;
+  conf.det_db_box_thresh = j_det_db_box_thresh;
+  conf.det_db_unclip_ratio = j_det_db_unclip_ratio;
   conf.mode = str_to_cpu_mode(cpu_mode);
   ppredictor::OCR_PPredictor *orc_predictor =
       new ppredictor::OCR_PPredictor{conf};

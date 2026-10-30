@@ -30,7 +30,7 @@ public class OCRPredictorNative {
         this.config = config;
         loadLibrary();
         nativePointer = init(config.detModelFilename, config.recModelFilename, config.clsModelFilename, config.useOpencl,
-                config.cpuThreadNum, config.cpuPower, config.useDilation);
+                config.cpuThreadNum, config.cpuPower, config.useDilation, config.detDbThresh, config.detDbBoxThresh, config.detDbUnclipRatio);
         Log.i("OCRPredictorNative", "load success " + nativePointer);
 
     }
@@ -51,6 +51,9 @@ public class OCRPredictorNative {
         public String recModelFilename;
         public String clsModelFilename;
         public int useDilation;
+        public float detDbThresh;
+        public float detDbBoxThresh;
+        public float detDbUnclipRatio;
 
     }
 
@@ -61,7 +64,7 @@ public class OCRPredictorNative {
         }
     }
 
-    protected native long init(String detModelPath, String recModelPath, String clsModelPath, int useOpencl, int threadNum, String cpuMode, int useDilation);
+    protected native long init(String detModelPath, String recModelPath, String clsModelPath, int useOpencl, int threadNum, String cpuMode, int useDilation, float detDbThresh, float detDbBoxThresh, float detDbUnclipRatio);
 
     protected native float[] forward(long pointer, Bitmap originalImage,int max_size_len, int run_det, int run_cls, int run_rec);
 

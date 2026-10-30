@@ -28,6 +28,9 @@ abstract class FlutterPaddleOcrPlatform extends PlatformInterface {
     bool useOpenCL = false,
     bool useSpaceChar = true,
     bool useDilation = false,
+    double? detDbThresh,
+    double? detDbBoxThresh,
+    double? detDbUnclipRatio,
   }) {
     throw UnimplementedError('create() has not been implemented.');
   }

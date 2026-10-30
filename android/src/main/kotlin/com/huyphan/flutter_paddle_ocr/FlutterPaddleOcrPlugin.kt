@@ -57,6 +57,9 @@ class FlutterPaddleOcrPlugin : FlutterPlugin, MethodCallHandler {
         val useOpenCL = call.argument<Boolean>("useOpenCL") == true
         val useSpaceChar = call.argument<Boolean>("useSpaceChar") != false
         val useDilation = call.argument<Boolean>("useDilation") == true
+        val detDbThresh = call.argument<Double>("detDbThresh") ?: 0.3
+        val detDbBoxThresh = call.argument<Double>("detDbBoxThresh") ?: 0.6
+        val detDbUnclipRatio = call.argument<Double>("detDbUnclipRatio") ?: 1.5
 
         requireFile(detPath, "detModelPath")
         requireFile(recPath, "recModelPath")
@@ -73,6 +76,9 @@ class FlutterPaddleOcrPlugin : FlutterPlugin, MethodCallHandler {
             useOpenCL = if (useOpenCL) 1 else 0,
             useSpaceChar = useSpaceChar,
             useDilation = if (useDilation) 1 else 0,
+            detDbThresh = detDbThresh.toFloat(),
+            detDbBoxThresh = detDbBoxThresh.toFloat(),
+            detDbUnclipRatio = detDbUnclipRatio.toFloat(),
         )
         val id = nextId.getAndIncrement()
         instances[id] = engine

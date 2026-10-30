@@ -293,7 +293,7 @@ std::vector<std::vector<std::vector<int>>>
 OCR_PPredictor::calc_filtered_boxes(const float *pred, int pred_size,
                                     int output_height, int output_width,
                                     const cv::Mat &origin) {
-  const double threshold = 0.3;
+  const double threshold = _config.det_db_thresh;
   const double maxvalue = 255;
 
   cv::Mat pred_map = cv::Mat::zeros(output_height, output_width, CV_32F);
@@ -311,7 +311,8 @@ OCR_PPredictor::calc_filtered_boxes(const float *pred, int pred_size,
   }
 
   std::vector<std::vector<std::vector<int>>> boxes =
-      boxes_from_bitmap(pred_map, bit_map);
+      boxes_from_bitmap(pred_map, bit_map, _config.det_db_box_thresh,
+                        _config.det_db_unclip_ratio);
   float ratio_h = output_height * 1.0f / origin.rows;
   float ratio_w = output_width * 1.0f / origin.cols;
   std::vector<std::vector<std::vector<int>>> filter_boxes =
