@@ -14,43 +14,18 @@ Flutter MethodChannel handler.
 
   s.source_files     = 'Classes/**/*.{h,hpp,m,mm,cpp}', 'Classes/**/*.swift'
   s.public_header_files = 'Classes/PaddleOcrEngine.h'
-  s.preserve_paths   = 'Frameworks/**/*'
 
   s.dependency       'Flutter'
   s.dependency       'onnxruntime-c', '~> 1.24'
+  s.dependency       'OpenCV', '~> 4.3.0'
   s.platform         = :ios, '15.1'
   s.swift_version    = '5.0'
-
-  # Fetch OpenCV once per `pod install`; ONNX Runtime is provided by CocoaPods.
-  s.prepare_command = <<-CMD
-    set -e
-    mkdir -p Frameworks
-    cd Frameworks
-    if [ ! -d opencv2.framework ]; then
-      # OpenCV 4.5.5 — needed for `imgcodecs.hpp` (upstream ppocr includes it;
-      # the older 2.4 framework at paddlelite-demo/.../opencv2.framework.tar.gz
-      # still lived in highgui and breaks the build).
-      curl -sSL -o cv.tar.gz "https://paddlelite-demo.bj.bcebos.com/libs/ios/opencv-4.5.5-ios-framework.tar.gz"
-      tar xzf cv.tar.gz
-      rm cv.tar.gz
-    fi
-    # Upstream ppocr_demo uses `#include "opencv2/core.hpp"` (quote form). Clang
-    # only resolves that path via header-path search, not framework-aware
-    # lookup, so point HEADER_SEARCH_PATHS at Frameworks/ and symlink the
-    # framework Headers dir as `opencv2`.
-    ln -sfn opencv2.framework/Headers opencv2
-  CMD
-
-  # OpenCV is a fat framework with arm64 device + x86_64 sim slices but no
-  # arm64-simulator. The onnxruntime-c pod provides an XCFramework.
-  s.vendored_frameworks = 'Frameworks/opencv2.framework'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE'                       => 'YES',
     'CLANG_CXX_LANGUAGE_STANDARD'          => 'c++17',
     'CLANG_CXX_LIBRARY'                    => 'libc++',
     'HEADER_SEARCH_PATHS'                  => [
-      '"$(PODS_TARGET_SRCROOT)/Frameworks"',
       '"$(PODS_ROOT)/Headers/Public/onnxruntime-c"',
     ].join(' '),
     'GCC_PREPROCESSOR_DEFINITIONS'         => 'TARGET_IOS=1',
