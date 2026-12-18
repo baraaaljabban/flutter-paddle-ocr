@@ -17,9 +17,8 @@ Flutter MethodChannel handler.
   s.preserve_paths   = 'Frameworks/**/*'
 
   s.dependency       'Flutter'
-  # 1.20.x is the newest onnxruntime-c line that still supports iOS 13.
-  s.dependency       'onnxruntime-c', '~> 1.20.0'
-  s.platform         = :ios, '13.0'
+  s.dependency       'onnxruntime-c', '~> 1.24'
+  s.platform         = :ios, '15.1'
   s.swift_version    = '5.0'
 
   # Fetch OpenCV once per `pod install`; ONNX Runtime is provided by CocoaPods.
@@ -48,7 +47,7 @@ Flutter MethodChannel handler.
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE'                       => 'YES',
-    'CLANG_CXX_LANGUAGE_STANDARD'          => 'c++14',
+    'CLANG_CXX_LANGUAGE_STANDARD'          => 'c++17',
     'CLANG_CXX_LIBRARY'                    => 'libc++',
     'HEADER_SEARCH_PATHS'                  => [
       '"$(PODS_TARGET_SRCROOT)/Frameworks"',
