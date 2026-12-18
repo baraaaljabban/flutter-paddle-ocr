@@ -111,9 +111,10 @@ class FlutterPaddleOcrPlugin : FlutterPlugin, MethodCallHandler {
         }
     }
 
-    private fun handleDispose(call: MethodCall) {
+    private fun handleDispose(call: MethodCall): Any? {
         val id = call.requireArg<Int>("instanceId")
         instances.remove(id)?.dispose()
+        return null
     }
 
     private fun runOnWorker(result: Result, block: () -> Any?) {
