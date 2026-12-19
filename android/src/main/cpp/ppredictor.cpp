@@ -1,6 +1,8 @@
 #include "ppredictor.h"
 #include "common.h"
+#include <cstring>
 #include <fstream>
+#include <sys/system_properties.h>
 
 namespace ppredictor {
 PPredictor::PPredictor(int use_opencl, int thread_num, int net_flag,
@@ -18,7 +20,17 @@ int PPredictor::init_from_file(const std::string &model_path) {
 
 int PPredictor::_init_session(const void *model_data, size_t model_data_length,
                               const char *model_path) {
-  _session_options.SetIntraOpNumThreads(_thread_num);
+  char ep[PROP_VALUE_MAX] = {0};
+  __system_property_get("debug.ocr.ep", ep);
+  if (strcmp(ep, "xnnpack") == 0) {
+    _session_options.SetIntraOpNumThreads(1);
+    _session_options.AddConfigEntry("session.intra_op.allow_spinning", "0");
+    _session_options.AppendExecutionProvider(
+        "XNNPACK", {{"intra_op_num_threads", std::to_string(_thread_num)}});
+  } else {
+    _session_options.SetIntraOpNumThreads(_thread_num);
+  }
+  LOGI("ocr cpp session ep %s threads %d", ep[0] ? ep : "cpu", _thread_num);
   _session_options.SetGraphOptimizationLevel(
       GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
   if (_use_opencl != 0) {

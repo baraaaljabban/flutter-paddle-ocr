@@ -82,7 +82,7 @@ cv::Mat crnn_resize_img(const cv::Mat &img, float wh_ratio, int pad) {
   cv::resize(img, resize_img, cv::Size(resize_w, imgH));
   if (resize_w < imgW) {
     cv::copyMakeBorder(resize_img, resize_img, 0, 0, 0, int(imgW - resize_w),
-                       cv::BORDER_CONSTANT, {0, 0, 0});
+                       cv::BORDER_CONSTANT, {double(pad), double(pad), double(pad)});
   }
   return resize_img;
 }

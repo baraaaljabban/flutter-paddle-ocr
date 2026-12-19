@@ -79,14 +79,20 @@ visual_img(const std::vector<std::vector<std::vector<int>>> &filter_boxes,
   cv::imwrite("/sdcard/1/vis.png", img_vis);
 }
 
-static int rec_batch_num() {
+static int int_property(const char *name, int fallback) {
   char value[PROP_VALUE_MAX] = {0};
-  if (__system_property_get("debug.ocr.rec_batch", value) <= 0) {
-    return 1;
+  if (__system_property_get(name, value) <= 0) {
+    return fallback;
   }
-  int n = atoi(value);
+  return atoi(value);
+}
+
+static int rec_batch_num() {
+  int n = int_property("debug.ocr.rec_batch", 1);
   return n > 0 ? n : 1;
 }
+
+static int rec_pad() { return int_property("debug.ocr.rec_pad", 0); }
 
 std::vector<OCRPredictResult>
 OCR_PPredictor::infer_ocr(cv::Mat &origin, int max_size_len, int run_det,
@@ -221,7 +227,7 @@ void OCR_PPredictor::infer_rec(const cv::Mat &origin_img, int run_cls,
   }
 
   float wh_ratio = float(crop_img.cols) / float(crop_img.rows);
-  cv::Mat input_image = crnn_resize_img(crop_img, wh_ratio);
+  cv::Mat input_image = crnn_resize_img(crop_img, wh_ratio, rec_pad());
   input_image.convertTo(input_image, CV_32FC3, 1 / 255.0f);
   const float *dimg = reinterpret_cast<const float *>(input_image.data);
   int input_size = input_image.rows * input_image.cols;
@@ -282,6 +288,7 @@ void OCR_PPredictor::infer_rec_batch(const cv::Mat &origin_img,
                    [&](size_t a, size_t b) { return ratios[a] < ratios[b]; });
 
   int calls = 0;
+  int pad = rec_pad();
   for (size_t begin = 0; begin < total; begin += batch_num) {
     size_t end = std::min(total, begin + batch_num);
     float max_ratio = 0.f;
@@ -290,7 +297,7 @@ void OCR_PPredictor::infer_rec_batch(const cv::Mat &origin_img,
     }
     std::vector<cv::Mat> inputs;
     for (size_t k = begin; k < end; k++) {
-      cv::Mat resized = crnn_resize_img(crops[order[k]], max_ratio);
+      cv::Mat resized = crnn_resize_img(crops[order[k]], max_ratio, pad);
       resized.convertTo(resized, CV_32FC3, 1 / 255.0f);
       inputs.push_back(resized);
     }
@@ -334,7 +341,7 @@ void OCR_PPredictor::infer_rec_batch(const cv::Mat &origin_img,
       ocr_result.score = score / count;
     }
   }
-  LOGI("ocr cpp rec batch %d lines %zu calls %d", batch_num, total, calls);
+  LOGI("ocr cpp rec batch %d pad %d lines %zu calls %d", batch_num, pad, total, calls);
 }
 
 ClsPredictResult OCR_PPredictor::infer_cls(const cv::Mat &img, float thresh) {
