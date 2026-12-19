@@ -22,7 +22,8 @@ int PPredictor::_init_session(const void *model_data, size_t model_data_length,
                               const char *model_path) {
   char ep[PROP_VALUE_MAX] = {0};
   __system_property_get("debug.ocr.ep", ep);
-  if (strcmp(ep, "xnnpack") == 0) {
+  if (strcmp(ep, "xnnpack") == 0 ||
+      (strcmp(ep, "xnnpack_det") == 0 && _net_flag == NET_OCR)) {
     _session_options.SetIntraOpNumThreads(1);
     _session_options.AddConfigEntry("session.intra_op.allow_spinning", "0");
     _session_options.AppendExecutionProvider(
