@@ -2,6 +2,8 @@ package com.huyphan.flutter_paddle_ocr
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -11,6 +13,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
@@ -95,8 +98,7 @@ class FlutterPaddleOcrPlugin : FlutterPlugin, MethodCallHandler {
         val runCls = call.argument<Boolean>("runClassification") == true
         val runRec = call.argument<Boolean>("runRecognition") != false
 
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            ?: throw IllegalArgumentException("Failed to decode image bytes")
+        val decoded = uprightBitmap(bytes)
         // OCRPredictorNative reads via AndroidBitmap_lockPixels and expects ARGB_8888.
         // BitmapFactory usually returns exactly that, so the copy is only needed for
         // oddball sources (e.g. hardware bitmaps in HARDWARE config).
@@ -108,6 +110,32 @@ class FlutterPaddleOcrPlugin : FlutterPlugin, MethodCallHandler {
                 .map { it.toMap() }
         } finally {
             argb.recycle()
+        }
+    }
+
+    private fun uprightBitmap(bytes: ByteArray): Bitmap {
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: throw IllegalArgumentException("Failed to decode image bytes")
+        val matrix = exifMatrix(bytes) ?: return decoded
+        val upright = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+        if (upright !== decoded) decoded.recycle()
+        return upright
+    }
+
+    private fun exifMatrix(bytes: ByteArray): Matrix? {
+        val orientation = runCatching {
+            ExifInterface(ByteArrayInputStream(bytes))
+                .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        return when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> Matrix().apply { setScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_180 -> Matrix().apply { setRotate(180f) }
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> Matrix().apply { setRotate(180f); postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_TRANSPOSE -> Matrix().apply { setRotate(90f); postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_90 -> Matrix().apply { setRotate(90f) }
+            ExifInterface.ORIENTATION_TRANSVERSE -> Matrix().apply { setRotate(-90f); postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_270 -> Matrix().apply { setRotate(-90f) }
+            else -> null
         }
     }
 
