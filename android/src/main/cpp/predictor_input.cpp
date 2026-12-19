@@ -4,7 +4,9 @@ namespace ppredictor {
 
 void PredictorInput::set_dims(std::vector<int64_t> dims) {
   *_shape = std::move(dims);
-  _data->resize(product(*_shape));
+  size_t count = product(*_shape);
+  _data->reserve(count + 64);
+  _data->resize(count);
   _is_dims_set = true;
 }
 
