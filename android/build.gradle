@@ -29,7 +29,9 @@ apply plugin: "kotlin-android"
 // ONNX Runtime version is parameterized so downstream apps can pin/roll back.
 // Override from example/android/gradle.properties or `-PonnxRuntimeVersion=...`.
 def onnxRuntimeVersion = (project.findProperty('onnxRuntimeVersion') ?: '1.27.0').toString()
-def openCvUrl = (project.findProperty('openCvUrl') ?: 'https://paddlelite-demo.bj.bcebos.com/libs/android/opencv-4.2.0-android-sdk.tar.gz').toString()
+def openCvVersion = '4.2.0'
+def openCvSha256 = '8b822cfd056f535f44434410dcfb314ab14e90cd5b7d65c0f0fa34beeab73402'
+def openCvUrl = "https://github.com/baraaaljabban/flutter-paddle-ocr/releases/download/opencv-android-${openCvVersion}/opencv.tar.gz"
 
 android {
     namespace = "com.huyphan.flutter_paddle_ocr"
@@ -93,40 +95,52 @@ android {
 // ---- Native archive download ----
 // Fetch OpenCV and unpack the ONNX Runtime AAR once so CMake can link against
 // the C++ headers and libonnxruntime.so shipped in the Maven artifact.
-def archives = [
-        [
-                'src' : openCvUrl,
-                'dest': 'OpenCV'
-        ]
-]
+def sha256Of = { File f ->
+    MessageDigest digest = MessageDigest.getInstance('SHA-256')
+    f.withInputStream { input ->
+        byte[] buffer = new byte[65536]
+        int read
+        while ((read = input.read(buffer)) > 0) {
+            digest.update(buffer, 0, read)
+        }
+    }
+    return new BigInteger(1, digest.digest()).toString(16).padLeft(64, '0')
+}
 
 task downloadAndExtractArchives(type: DefaultTask) {
     doFirst {
-        println "Downloading OpenCV native archive and preparing ONNX Runtime ${onnxRuntimeVersion}"
+        println "Preparing OpenCV ${openCvVersion} and ONNX Runtime ${onnxRuntimeVersion}"
     }
     doLast {
-        String cachePath = "${project.projectDir}/cache"
-        if (!file(cachePath).exists()) {
-            mkdir cachePath
+        File cacheDir = file("${project.projectDir}/cache")
+        cacheDir.mkdirs()
+        File archiveFile = file("${cacheDir}/opencv-${openCvVersion}-android-sdk.tar.gz")
+        File destDir = file("${project.projectDir}/OpenCV")
+        File stamp = file("${project.projectDir}/OpenCV/.sha256")
+        if (archiveFile.exists() && sha256Of(archiveFile) != openCvSha256) {
+            archiveFile.delete()
         }
-        archives.each { archive ->
-            MessageDigest messageDigest = MessageDigest.getInstance('MD5')
-            messageDigest.update(archive.src.bytes)
-            String cacheName = new BigInteger(1, messageDigest.digest()).toString(32)
-            File archiveFile = file("${cachePath}/${cacheName}.tar.gz")
-            File destDir = file("${project.projectDir}/${archive.dest}")
-            boolean needsExtract = !destDir.exists()
-            if (!archiveFile.exists()) {
-                println "Downloading ${archive.src}"
-                ant.get(src: archive.src, dest: archiveFile)
-                needsExtract = true
+        if (!archiveFile.exists()) {
+            println "Downloading ${openCvUrl}"
+            File partial = file("${archiveFile}.part")
+            partial.delete()
+            ant.get(src: openCvUrl, dest: partial)
+            String actual = sha256Of(partial)
+            if (actual != openCvSha256) {
+                partial.delete()
+                throw new GradleException("OpenCV archive from ${openCvUrl} has SHA-256 ${actual}, expected ${openCvSha256}")
             }
-            if (needsExtract) {
-                copy {
-                    from tarTree(archiveFile)
-                    into destDir
-                }
+            if (!partial.renameTo(archiveFile)) {
+                throw new GradleException("Cannot move ${partial} to ${archiveFile}")
             }
+        }
+        if (!stamp.exists() || stamp.text.trim() != openCvSha256) {
+            delete destDir
+            copy {
+                from tarTree(resources.gzip(archiveFile))
+                into destDir
+            }
+            stamp.text = openCvSha256
         }
     }
 }
