@@ -62,7 +62,7 @@ static cv::Mat crnn_resize_norm_img(cv::Mat img, float wh_ratio) {
   return dist;
 }
 
-cv::Mat crnn_resize_img(const cv::Mat &img, float wh_ratio) {
+cv::Mat crnn_resize_img(const cv::Mat &img, float wh_ratio, int pad) {
   int imgC = REC_IMAGE_SHAPE[0];
   int imgW = REC_IMAGE_SHAPE[2];
   int imgH = REC_IMAGE_SHAPE[1];

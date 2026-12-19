@@ -102,6 +102,10 @@ private:
   void infer_rec(const cv::Mat &origin, int run_cls,
                  OCRPredictResult &ocr_result);
 
+  void infer_rec_batch(const cv::Mat &origin,
+                       std::vector<OCRPredictResult> &ocr_results,
+                       int batch_num);
+
   /**
    * infer for cls model
    *

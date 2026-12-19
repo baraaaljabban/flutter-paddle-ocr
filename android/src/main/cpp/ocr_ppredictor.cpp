@@ -8,6 +8,9 @@
 #include "ocr_crnn_process.h"
 #include "ocr_db_post_process.h"
 #include "preprocess.h"
+#include <algorithm>
+#include <numeric>
+#include <sys/system_properties.h>
 
 namespace ppredictor {
 
@@ -76,6 +79,15 @@ visual_img(const std::vector<std::vector<std::vector<int>>> &filter_boxes,
   cv::imwrite("/sdcard/1/vis.png", img_vis);
 }
 
+static int rec_batch_num() {
+  char value[PROP_VALUE_MAX] = {0};
+  if (__system_property_get("debug.ocr.rec_batch", value) <= 0) {
+    return 1;
+  }
+  int n = atoi(value);
+  return n > 0 ? n : 1;
+}
+
 std::vector<OCRPredictResult>
 OCR_PPredictor::infer_ocr(cv::Mat &origin, int max_size_len, int run_det,
                           int run_cls, int run_rec) {
@@ -90,8 +102,13 @@ OCR_PPredictor::infer_ocr(cv::Mat &origin, int max_size_len, int run_det,
       OCRPredictResult res;
       ocr_results.emplace_back(std::move(res));
     }
-    for (int i = 0; i < ocr_results.size(); i++) {
-      infer_rec(origin, run_cls, ocr_results[i]);
+    int batch_num = rec_batch_num();
+    if (batch_num > 1 && !run_cls) {
+      infer_rec_batch(origin, ocr_results, batch_num);
+    } else {
+      for (int i = 0; i < ocr_results.size(); i++) {
+        infer_rec(origin, run_cls, ocr_results[i]);
+      }
     }
   } else if (run_cls) {
     ClsPredictResult cls_res = infer_cls(origin);
@@ -243,6 +260,81 @@ void OCR_PPredictor::infer_rec(const cv::Mat &origin_img, int run_cls,
   score /= count;
   ocr_result.score = score;
   LOGI("ocr cpp rec word size %ld", count);
+}
+
+void OCR_PPredictor::infer_rec_batch(const cv::Mat &origin_img,
+                                     std::vector<OCRPredictResult> &ocr_results,
+                                     int batch_num) {
+  std::vector<float> mean = {0.5f, 0.5f, 0.5f};
+  std::vector<float> scale = {1 / 0.5f, 1 / 0.5f, 1 / 0.5f};
+  size_t total = ocr_results.size();
+  std::vector<cv::Mat> crops(total);
+  std::vector<float> ratios(total);
+  for (size_t i = 0; i < total; i++) {
+    const std::vector<std::vector<int>> &box = ocr_results[i].points;
+    crops[i] = box.size() > 0 ? get_rotate_crop_image(origin_img, box)
+                              : origin_img;
+    ratios[i] = float(crops[i].cols) / float(crops[i].rows);
+  }
+  std::vector<size_t> order(total);
+  std::iota(order.begin(), order.end(), 0);
+  std::stable_sort(order.begin(), order.end(),
+                   [&](size_t a, size_t b) { return ratios[a] < ratios[b]; });
+
+  int calls = 0;
+  for (size_t begin = 0; begin < total; begin += batch_num) {
+    size_t end = std::min(total, begin + batch_num);
+    float max_ratio = 0.f;
+    for (size_t k = begin; k < end; k++) {
+      max_ratio = std::max(max_ratio, ratios[order[k]]);
+    }
+    std::vector<cv::Mat> inputs;
+    for (size_t k = begin; k < end; k++) {
+      cv::Mat resized = crnn_resize_img(crops[order[k]], max_ratio);
+      resized.convertTo(resized, CV_32FC3, 1 / 255.0f);
+      inputs.push_back(resized);
+    }
+    int rows = inputs[0].rows;
+    int cols = inputs[0].cols;
+    int plane = rows * cols;
+    PredictorInput input = _rec_predictor->get_first_input();
+    input.set_dims({int64_t(inputs.size()), 3, rows, cols});
+    float *data = input.get_mutable_float_data();
+    for (size_t k = 0; k < inputs.size(); k++) {
+      neon_mean_scale(reinterpret_cast<const float *>(inputs[k].data),
+                      data + k * 3 * plane, plane, mean, scale);
+    }
+
+    std::vector<PredictorOutput> results = _rec_predictor->infer();
+    calls++;
+    if (results.empty()) {
+      continue;
+    }
+    const float *predict = results.at(0).get_float_data();
+    const std::vector<int64_t> shape = results.at(0).get_shape();
+    int64_t steps = shape[1];
+    int64_t classes = shape[2];
+    for (size_t k = 0; k < inputs.size(); k++) {
+      OCRPredictResult &ocr_result = ocr_results[order[begin + k]];
+      const float *item = predict + k * steps * classes;
+      int last_index = 0;
+      float score = 0.f;
+      int count = 0;
+      for (int64_t n = 0; n < steps; n++) {
+        const float *row = item + n * classes;
+        int argmax_idx = int(argmax(row, row + classes));
+        float max_value = *std::max_element(row, row + classes);
+        if (argmax_idx > 0 && (!(n > 0 && argmax_idx == last_index))) {
+          score += max_value;
+          count += 1;
+          ocr_result.word_index.push_back(argmax_idx);
+        }
+        last_index = argmax_idx;
+      }
+      ocr_result.score = score / count;
+    }
+  }
+  LOGI("ocr cpp rec batch %d lines %zu calls %d", batch_num, total, calls);
 }
 
 ClsPredictResult OCR_PPredictor::infer_cls(const cv::Mat &img, float thresh) {
