@@ -20,7 +20,7 @@ int PPredictor::_init_session(const void *model_data, size_t model_data_length,
                               const char *model_path) {
   _session_options.SetIntraOpNumThreads(_thread_num);
   _session_options.SetGraphOptimizationLevel(
-      GraphOptimizationLevel::ORT_ENABLE_ALL);
+      GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
   if (_use_opencl != 0) {
     LOGW("ONNX Runtime Android backend currently ignores use_opencl.");
   }

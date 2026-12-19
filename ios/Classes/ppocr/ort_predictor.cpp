@@ -12,7 +12,7 @@ OrtPredictor::OrtPredictor(const std::string &modelPath, int threadNum)
     : env_(ORT_LOGGING_LEVEL_WARNING, "flutter_paddle_ocr") {
   session_options_.SetIntraOpNumThreads(threadNum);
   session_options_.SetGraphOptimizationLevel(
-      GraphOptimizationLevel::ORT_ENABLE_ALL);
+      GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
   session_ = Ort::Session(env_, modelPath.c_str(), session_options_);
 
   Ort::AllocatorWithDefaultOptions allocator;
