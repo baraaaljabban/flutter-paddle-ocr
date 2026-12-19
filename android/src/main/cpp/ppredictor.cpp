@@ -1,10 +1,43 @@
 #include "ppredictor.h"
 #include "common.h"
+#include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <sys/system_properties.h>
+#include <unistd.h>
+#include <vector>
 
 namespace ppredictor {
+
+static std::string big_core_affinities(int thread_num) {
+  long count = sysconf(_SC_NPROCESSORS_CONF);
+  std::vector<long> freqs;
+  for (long i = 0; i < count; i++) {
+    std::ifstream in("/sys/devices/system/cpu/cpu" + std::to_string(i) +
+                     "/cpufreq/cpuinfo_max_freq");
+    long f = 0;
+    in >> f;
+    freqs.push_back(f);
+  }
+  if (freqs.empty()) {
+    return "";
+  }
+  long lowest = *std::min_element(freqs.begin(), freqs.end());
+  std::string cores;
+  for (long i = 0; i < count; i++) {
+    if (freqs[i] > lowest) {
+      cores += (cores.empty() ? "" : ",") + std::to_string(i + 1);
+    }
+  }
+  if (cores.empty()) {
+    return "";
+  }
+  std::string out;
+  for (int t = 1; t < thread_num; t++) {
+    out += (out.empty() ? "" : ";") + cores;
+  }
+  return out;
+}
 PPredictor::PPredictor(int use_opencl, int thread_num, int net_flag,
                        CpuPowerMode mode)
     : _use_opencl(use_opencl), _thread_num(thread_num), _net_flag(net_flag),
@@ -30,6 +63,21 @@ int PPredictor::_init_session(const void *model_data, size_t model_data_length,
         "XNNPACK", {{"intra_op_num_threads", std::to_string(_thread_num)}});
   } else {
     _session_options.SetIntraOpNumThreads(_thread_num);
+    char affinity[PROP_VALUE_MAX] = {0};
+    __system_property_get("debug.ocr.affinity", affinity);
+    if (strcmp(affinity, "big") == 0 && _thread_num > 1) {
+      std::string value = big_core_affinities(_thread_num);
+      if (!value.empty()) {
+        _session_options.AddConfigEntry("session.intra_op_thread_affinities",
+                                        value.c_str());
+        LOGI("ocr cpp affinities %s", value.c_str());
+      }
+    }
+    char spin[PROP_VALUE_MAX] = {0};
+    if (__system_property_get("debug.ocr.spin", spin) > 0) {
+      _session_options.AddConfigEntry("session.intra_op.allow_spinning", spin);
+      LOGI("ocr cpp spinning %s", spin);
+    }
   }
   LOGI("ocr cpp session ep %s threads %d", ep[0] ? ep : "cpu", _thread_num);
   _session_options.SetGraphOptimizationLevel(
