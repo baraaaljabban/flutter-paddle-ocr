@@ -38,4 +38,6 @@ private:
 
 private:
   std::unique_ptr<OrtPredictor> predictor_;
+  int pad_ = 0;
+  int min_w_ = -1;
 };

@@ -15,14 +15,20 @@
 #include "rec_process.h"
 #include "timer.h"
 #include "utils.h"
+#include <cstdlib>
 
 const std::vector<int> rec_image_shape{3, 48, 320};
 const int max_rec_width = 3200;
 
-cv::Mat CrnnResizeImg(cv::Mat img, float wh_ratio) {
+static int EnvInt(const char *name, int fallback) {
+  const char *value = std::getenv(name);
+  return value && *value ? std::atoi(value) : fallback;
+}
+
+cv::Mat CrnnResizeImg(cv::Mat img, float wh_ratio, int pad, int min_w) {
   int imgC, imgH, imgW;
   imgC = rec_image_shape[0];
-  imgW = rec_image_shape[2];
+  imgW = min_w >= 0 ? min_w : rec_image_shape[2];
   imgH = rec_image_shape[1];
 
   float max_wh_ratio = std::max(static_cast<float>(imgW) / imgH, wh_ratio);
@@ -40,7 +46,7 @@ cv::Mat CrnnResizeImg(cv::Mat img, float wh_ratio) {
 
   if (resize_w < imgW) {
     cv::copyMakeBorder(resize_img, resize_img, 0, 0, 0, imgW - resize_w,
-                       cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
+                       cv::BORDER_CONSTANT, cv::Scalar(pad, pad, pad));
   }
   return resize_img;
 }
@@ -52,7 +58,9 @@ inline size_t Argmax(ForwardIterator first, ForwardIterator last) {
 
 RecPredictor::RecPredictor(const std::string &modelDir, const int cpuThreadNum,
                            const std::string &cpuPowerMode) {
-  predictor_ = std::make_unique<OrtPredictor>(modelDir, cpuThreadNum);
+  predictor_ = std::make_unique<OrtPredictor>(modelDir, cpuThreadNum, "rec");
+  pad_ = EnvInt("OCR_REC_PAD", 0);
+  min_w_ = EnvInt("OCR_REC_MINW", -1);
 }
 
 void RecPredictor::Preprocess(const cv::Mat &srcimg) {
@@ -60,7 +68,7 @@ void RecPredictor::Preprocess(const cv::Mat &srcimg) {
       static_cast<float>(srcimg.cols) / static_cast<float>(srcimg.rows);
   std::vector<float> mean = {0.5f, 0.5f, 0.5f};
   std::vector<float> scale = {1 / 0.5f, 1 / 0.5f, 1 / 0.5f};
-  cv::Mat resize_img = CrnnResizeImg(srcimg, wh_ratio);
+  cv::Mat resize_img = CrnnResizeImg(srcimg, wh_ratio, pad_, min_w_);
   resize_img.convertTo(resize_img, CV_32FC3, 1 / 255.f);
 
   const float *dimg = reinterpret_cast<const float *>(resize_img.data);

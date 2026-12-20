@@ -15,7 +15,8 @@ struct OrtOutput {
 
 class OrtPredictor {
 public:
-  explicit OrtPredictor(const std::string &modelPath, int threadNum);
+  explicit OrtPredictor(const std::string &modelPath, int threadNum,
+                        const std::string &role = "");
 
   float *PrepareInput(const std::vector<int64_t> &shape);
   std::vector<OrtOutput> Run();

@@ -61,7 +61,7 @@ cv::Mat DetResizeImg(const cv::Mat img, int max_size_len,
 
 DetPredictor::DetPredictor(const std::string &modelDir, const int cpuThreadNum,
                            const std::string &cpuPowerMode) {
-  predictor_ = std::make_unique<OrtPredictor>(modelDir, cpuThreadNum);
+  predictor_ = std::make_unique<OrtPredictor>(modelDir, cpuThreadNum, "det");
 }
 
 void DetPredictor::Preprocess(const cv::Mat &srcimg, const int max_side_len) {

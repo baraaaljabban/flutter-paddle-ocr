@@ -1,5 +1,6 @@
 #include "ort_predictor.h"
 
+#include <cstdlib>
 #include <numeric>
 
 static int64_t Product(const std::vector<int64_t> &shape) {
@@ -8,11 +9,20 @@ static int64_t Product(const std::vector<int64_t> &shape) {
                          std::multiplies<int64_t>());
 }
 
-OrtPredictor::OrtPredictor(const std::string &modelPath, int threadNum)
+OrtPredictor::OrtPredictor(const std::string &modelPath, int threadNum,
+                           const std::string &role)
     : env_(ORT_LOGGING_LEVEL_WARNING, "flutter_paddle_ocr") {
   session_options_.SetIntraOpNumThreads(threadNum);
   session_options_.SetGraphOptimizationLevel(
       GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
+  const char *ep = std::getenv("OCR_EP");
+  const std::string provider = ep ? ep : "cpu";
+  if (provider == "coreml" || (provider == "coreml_det" && role == "det")) {
+    session_options_.AppendExecutionProvider(
+        "CoreML", {{"ModelFormat", "MLProgram"},
+                   {"MLComputeUnits", "ALL"},
+                   {"RequireStaticInputShapes", "0"}});
+  }
   session_ = Ort::Session(env_, modelPath.c_str(), session_options_);
 
   Ort::AllocatorWithDefaultOptions allocator;

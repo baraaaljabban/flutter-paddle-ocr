@@ -8,6 +8,8 @@
 #import <opencv2/imgcodecs.hpp>
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <string>
@@ -94,8 +96,19 @@ static cv::Mat GetRotateCropImage(const cv::Mat &srcimage,
   _detDbBoxThresh = detDbBoxThresh;
   _detDbUnclipRatio = detDbUnclipRatio;
   try {
+    const auto started = std::chrono::steady_clock::now();
     _det = std::make_unique<DetPredictor>(detPath.UTF8String, threads, mode);
+    const auto detReady = std::chrono::steady_clock::now();
     _rec = std::make_unique<RecPredictor>(recPath.UTF8String, threads, mode);
+    const auto recReady = std::chrono::steady_clock::now();
+    auto env = [](const char *name) {
+      const char *value = std::getenv(name);
+      return value ? value : "-";
+    };
+    NSLog(@"OCR_EXP ep=%s pad=%s minw=%s det_init_ms=%.0f rec_init_ms=%.0f",
+          env("OCR_EP"), env("OCR_REC_PAD"), env("OCR_REC_MINW"),
+          std::chrono::duration<double, std::milli>(detReady - started).count(),
+          std::chrono::duration<double, std::milli>(recReady - detReady).count());
     if (clsPath.length > 0) {
       _cls = std::make_unique<ClsPredictor>(clsPath.UTF8String, threads, mode);
     }
