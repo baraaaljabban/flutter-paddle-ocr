@@ -94,6 +94,8 @@ static int rec_batch_num() {
 
 static int rec_pad() { return int_property("debug.ocr.rec_pad", 0); }
 
+static int rec_min_w() { return int_property("debug.ocr.rec_minw", -1); }
+
 std::vector<OCRPredictResult>
 OCR_PPredictor::infer_ocr(cv::Mat &origin, int max_size_len, int run_det,
                           int run_cls, int run_rec) {
@@ -227,7 +229,7 @@ void OCR_PPredictor::infer_rec(const cv::Mat &origin_img, int run_cls,
   }
 
   float wh_ratio = float(crop_img.cols) / float(crop_img.rows);
-  cv::Mat input_image = crnn_resize_img(crop_img, wh_ratio, rec_pad());
+  cv::Mat input_image = crnn_resize_img(crop_img, wh_ratio, rec_pad(), rec_min_w());
   input_image.convertTo(input_image, CV_32FC3, 1 / 255.0f);
   const float *dimg = reinterpret_cast<const float *>(input_image.data);
   int input_size = input_image.rows * input_image.cols;
@@ -297,7 +299,7 @@ void OCR_PPredictor::infer_rec_batch(const cv::Mat &origin_img,
     }
     std::vector<cv::Mat> inputs;
     for (size_t k = begin; k < end; k++) {
-      cv::Mat resized = crnn_resize_img(crops[order[k]], max_ratio, pad);
+      cv::Mat resized = crnn_resize_img(crops[order[k]], max_ratio, pad, rec_min_w());
       resized.convertTo(resized, CV_32FC3, 1 / 255.0f);
       inputs.push_back(resized);
     }

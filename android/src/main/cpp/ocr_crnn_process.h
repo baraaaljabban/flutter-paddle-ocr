@@ -12,7 +12,7 @@ extern const std::vector<int> REC_IMAGE_SHAPE;
 cv::Mat get_rotate_crop_image(const cv::Mat &srcimage,
                               const std::vector<std::vector<int>> &box);
 
-cv::Mat crnn_resize_img(const cv::Mat &img, float wh_ratio, int pad = 0);
+cv::Mat crnn_resize_img(const cv::Mat &img, float wh_ratio, int pad = 0, int min_w = -1);
 
 template <class ForwardIterator>
 inline size_t argmax(ForwardIterator first, ForwardIterator last) {
