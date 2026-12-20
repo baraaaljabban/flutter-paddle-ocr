@@ -23,6 +23,8 @@ const std::string CHARACTER_TYPE = "ch";
 const int MAX_DICT_LENGTH = 6624;
 const std::vector<int> REC_IMAGE_SHAPE = {3, 48, 320};
 const int MAX_REC_WIDTH = 3200;
+const int REC_MIN_WIDTH = 96;
+const int REC_PAD_VALUE = 127;
 
 static cv::Mat crnn_resize_norm_img(cv::Mat img, float wh_ratio) {
   int imgC = REC_IMAGE_SHAPE[0];
@@ -64,7 +66,7 @@ static cv::Mat crnn_resize_norm_img(cv::Mat img, float wh_ratio) {
 
 cv::Mat crnn_resize_img(const cv::Mat &img, float wh_ratio) {
   int imgC = REC_IMAGE_SHAPE[0];
-  int imgW = REC_IMAGE_SHAPE[2];
+  int imgW = REC_MIN_WIDTH;
   int imgH = REC_IMAGE_SHAPE[1];
 
   if (CHARACTER_TYPE == "ch") {
@@ -82,7 +84,8 @@ cv::Mat crnn_resize_img(const cv::Mat &img, float wh_ratio) {
   cv::resize(img, resize_img, cv::Size(resize_w, imgH));
   if (resize_w < imgW) {
     cv::copyMakeBorder(resize_img, resize_img, 0, 0, 0, int(imgW - resize_w),
-                       cv::BORDER_CONSTANT, {0, 0, 0});
+                       cv::BORDER_CONSTANT,
+                       {REC_PAD_VALUE, REC_PAD_VALUE, REC_PAD_VALUE});
   }
   return resize_img;
 }

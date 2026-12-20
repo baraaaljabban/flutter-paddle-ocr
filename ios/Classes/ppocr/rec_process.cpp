@@ -18,11 +18,13 @@
 
 const std::vector<int> rec_image_shape{3, 48, 320};
 const int max_rec_width = 3200;
+const int rec_min_width = 96;
+const int rec_pad_value = 127;
 
 cv::Mat CrnnResizeImg(cv::Mat img, float wh_ratio) {
   int imgC, imgH, imgW;
   imgC = rec_image_shape[0];
-  imgW = rec_image_shape[2];
+  imgW = rec_min_width;
   imgH = rec_image_shape[1];
 
   float max_wh_ratio = std::max(static_cast<float>(imgW) / imgH, wh_ratio);
@@ -40,7 +42,8 @@ cv::Mat CrnnResizeImg(cv::Mat img, float wh_ratio) {
 
   if (resize_w < imgW) {
     cv::copyMakeBorder(resize_img, resize_img, 0, 0, 0, imgW - resize_w,
-                       cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
+                       cv::BORDER_CONSTANT,
+                       cv::Scalar(rec_pad_value, rec_pad_value, rec_pad_value));
   }
   return resize_img;
 }
